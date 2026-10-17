@@ -14,6 +14,7 @@ next free number).
 | 37 | "started earlier" with `Math.pow(u, 0.75)` but the drawing starts later | a power < 1 raises u in (0,1) -> later time | earlier = power > 1 (`u^1.3`); check the frame right after the start |
 | 38 | a looped video (avatar, background) clicks at the seam | elements are not periodic: camera/particles/drawing at t=L differ from t=0 | everything periodic (`sin(2πn·t/P)`) or 0 at both ends; the next loop's drawing from `t − P`; compare the last and first frame side by side |
 | 39 | in a loop the start of the next round is empty | "after the twist" fades are computed from `t`, not from the loop time `tc = t − P` | all drawing phases from `tc`; only once-per-loop things (photo, erase) from `t` |
+| 79 | the first drawing (frame 0, the cover) misses an image while drawn shapes are there | a variant picked by `Math.floor(t * n) % 3`: with beatLock the first drawing starts before 0, `t < 0`, and `%` in JS stays negative (`-1`), so the asset key does not exist | wrap it: `((Math.floor(t * n) % 3) + 3) % 3`; check frame 0 in the render, not only in a snapshot |
 
 ## Drawing (2D engine)
 | # | symptom | cause | fix |
