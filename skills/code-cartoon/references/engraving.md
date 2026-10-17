@@ -59,6 +59,9 @@ Sketch.mount({ setup: E.decode, draw(d) {
 - Paintings and prints old enough for the public domain (Michelangelo, Albin's moths), US patent drawings
   (Edison's lamp), photos of public-domain sculptures that the photographer released.
 - The user's own cover or artwork: ask nothing more, it is theirs; cut the figure with a mask.
+- A generated picture when nothing public fits (`cartoon gen image`, `references/generate.md`): ask for a
+  plain black backdrop and a hard side light, engrave with `--bg 30`; it is recorded in `SOURCES.md` by
+  itself. Not for real people or a named artist's style.
 - A website or brand the user names as a model: take the techniques (engraving, rays, a grid, windows),
   never its images, logo or wordmark.
 - Classical nudes: crop them (Adam at the waist) for a public clip.

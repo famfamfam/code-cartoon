@@ -1,5 +1,30 @@
 # Changelog
 
+## 1.4.0 — 2026-10-18
+
+Generative services, starting with Cloudflare Workers AI (a free daily allowance).
+
+- **`cartoon gen`** (`scripts/gen.py`, standard library only):
+  - `image`: FLUX.2 [klein] 9B by default (the only model there that repeats a picture by its seed), FLUX.2
+    klein 4B / dev, FLUX.1 schnell, SDXL, Leonardo; aspect or size, `--n` variants with a side-by-side pick
+    sheet, up to 4 `--ref` pictures (shrunk under 512 px); cached by request; every picture recorded in
+    `OUT.json` and `SOURCES.md`;
+  - `text`: ~40 LLMs by alias (gpt-oss, gemma, llama, kimi, qwen, glm, deepseek, mistral), `--image` for a
+    model that sees pictures, `--json`; `--provider openai` for any OpenAI-compatible API (OpenRouter,
+    Groq, Ollama, LM Studio);
+  - `speech`: Deepgram Aura (40 English voices, Spanish) and MeloTTS; also the `cloud` engine of
+    `cartoon voice`;
+  - `transcribe`: Whisper with word times on the vocal stem, laid over the user's lyrics -> an enhanced
+    LRC for `cartoon song --lrc`;
+  - `models` (the live catalogue with prices), `keys` (masked; `--from` copies keys from another `.env`
+    into `~/.config/code-cartoon/keys.env`); `video` says there is no video service yet.
+- Errors made plain: the daily quota (3036) stops, "no capacity" and 5xx are retried, a refused token says
+  which permissions it needs.
+- New projects ignore `.env`. Privacy: SKILL.md, docs/PRIVACY.md and the READMEs say what `cartoon gen`
+  sends and that photos of people are never sent.
+- `references/generate.md`; 6 new pitfalls; selfcheck tests the requests, replies, keys and lyric timing
+  offline.
+
 ## 1.3.0 — 2026-10-17
 
 Engravings from pictures: lessons from a second real clip ("Hermes Brings AI": museum statues, a fresco and

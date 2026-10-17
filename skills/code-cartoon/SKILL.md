@@ -36,7 +36,7 @@ commands from inside the project directory.
 | `cartoon lint`, `cartoon snapshot --at 0,3.9`, `cartoon render --output out.mp4` | HyperFrames, pinned |
 | `cartoon check-hf` | HyperFrames checks of the page: lists `page_error` (a frozen frame = an exception) |
 | `cartoon audio` | soundtrack from `cues.js`: effects + music mood + voice + your tracks -> `audio/mix.wav` |
-| `cartoon voice [--fit]` | speak `voice` cues (Piper, the OS voice, or your recordings) |
+| `cartoon voice [--fit]` | speak `voice` cues (Piper, the OS voice, a speech service, or your recordings) |
 | `cartoon beats song.mp3 [--snap cues.js]` | tempo, beats, bars, energy, twist candidate; snap events to the grid |
 | `cartoon check out.mp4 --duration L --fps 24 --size WxH` | delivery check: length, fps, size, loudness, first/last frame |
 | `cartoon sheet out.mp4 -n 12` | contact sheet with time codes and the Reels interface zone |
@@ -46,6 +46,7 @@ commands from inside the project directory.
 | `cartoon roto clip.mp4 . --name hero` | hybrid: video -> line drawings per frame |
 | `cartoon photo . --photo p.jpg --image drawing.jpg [--face X,Y,R]` | prepare photo3d pictures |
 | `cartoon engrave refs/zeus.jpg assets/eng/zeus --height 1100 [--mask m.json --inset 8]` / `--grid 100` | a picture -> white engraver's lines (draw with `Sketch.engraving`); a grid to trace crops and masks |
+| `cartoon gen image "prompt" refs/x.png --size 1152x1536 --seed 11` / `text "..." [--image f.png]` / `speech` / `transcribe vocals.wav --lyrics l.txt` | generative services (Cloudflare Workers AI, any OpenAI-compatible LLM): a source picture to engrave, a second look at a frame, English narration, lyric times from the voice; `gen keys`, `gen models` |
 | `cartoon share out.mp4 --gif` | light MP4 + GIF/WebP preview |
 | `cartoon doctor` | check the machine |
 
@@ -60,6 +61,7 @@ Read a reference when you reach its step:
 - `references/pencil3d.md` — pencil 3D: meshes, clouds, flight simulation, guns, trails, cameras
 - `references/photo3d.md` — the photo + 3D template and kit3d
 - `references/engraving.md` — engravings from pictures: sources and licences, `cartoon engrave`, light, motifs
+- `references/generate.md` — generative services: keys, pictures (seeds, cache, records), LLMs, speech, lyric timing, when not to use them
 - `references/recipes.md` — tested story recipes (bring a drawing to life, dive into a picture, two worlds, photo + 3D)
 - `references/storyboard.md` — story and storyboard rules, table template
 - `references/sound.md` — effect types, music moods, narration, your music and the beat
@@ -89,7 +91,9 @@ cannot hear it, so say that, run `cartoon song` and give a 3–5 sentence readin
 instrument, the story the music tells, how it should end, what the cover means (often only palette and
 mood). Build the story on their answers, not on the title, and check the storyboard against the reading
 (a bright breakthrough over the darkest part, a victory over a minor fading end are contradictions). Treat photos of real people,
-especially children, as private: never publish them anywhere.
+especially children, as private: never publish them anywhere, and never send them to a generative service
+(`cartoon gen`): it sends prompts, pictures and audio to the user's account at that service. Use it only
+when the user has set keys up, and say what is sent before sending the user's own material.
 
 ### 1. Environment (once per machine)
 `cartoon doctor`. Needs Node.js 22+, FFmpeg, Python 3 + numpy, scipy, Pillow. Say what you install and why

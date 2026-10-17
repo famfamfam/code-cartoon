@@ -103,6 +103,7 @@ PYEOF
 fi
 
 cat > "$DIR/.gitignore" <<'EOF'
+.env
 .hyperframes/
 *.mp4
 *.first.png

@@ -9,6 +9,7 @@
   privacy    no absolute user paths or e-mail addresses in text files
   beats      a synthetic 120 BPM click track -> 120 +- 1 BPM, beats within 30 ms
   lyrics     Suno tags, backing vocals and syllables parse; LRC (also enhanced) survives a round trip
+  gen        generative services offline: picture sizes, requests and replies, .env keys, errors, voice -> LRC
   song       the demo song (scripts/demo_song.py): parts on the right bars with the stem, without it,
              from an LRC and from the music alone; line starts within 1 beat (stem) / 1 bar (no stem)
              (skipped with --quick)
@@ -207,6 +208,59 @@ console.log(JSON.stringify([1.05, 1.15, 1.3].map((t) => P3.span(path, t, 0.3).ma
             check("lyrics: LRC round trip (enhanced, offset, repeated stamps)", ok)
     except Exception as e:  # noqa: BLE001
         check("lyrics: parse and LRC", False, repr(e))
+
+    # gen: requests and replies of the generative services, offline (no keys, no network)
+    try:
+        import base64 as b64
+        import gen
+        w, h = gen.dims("16:9")
+        ok = w % 16 == 0 and h % 16 == 0 and 0.9e6 < w * h < 1.1e6 and abs(w / h - 16 / 9) < 0.03 \
+            and gen.dims("9:16", max_side=1024)[1] <= 1024 and gen.dims(size="1921x1080") == (1920, 1072)
+        check("gen: picture sizes (multiples of 16, ~1 MP, max side)", ok, f"{w}x{h}")
+        png = b"\x89PNG\r\n\x1a\n" + b"\0" * 16
+        enc = b64.b64encode(png).decode()
+        got = [gen.image_bytes("image/png", png), gen.image_bytes("application/json", json.dumps({"result": {"image": enc}}).encode()),
+               gen.image_bytes("application/json", json.dumps({"image": "data:image/png;base64," + enc}).encode())]
+        try:
+            gen.image_bytes("text/html", b"<html>throttled</html>")
+            bad = False
+        except SystemExit:
+            bad = True
+        check("gen: picture replies (raw, base64 JSON, data URL; HTML refused)", got == [png] * 3 and bad)
+        body, ct = gen.image_request("flux2", "a cloud", 512, 512, seed=7)
+        sch, _ = gen.image_request("schnell", "a cloud", 1024, 1024, seed=7)
+        ok = ct.startswith("multipart/form-data; boundary=") and b'name="seed"\r\n\r\n7\r\n' in body and b'name="prompt"' in body \
+            and "seed" not in json.loads(sch)
+        check("gen: FLUX.2 multipart with seed; Schnell without", ok)
+        with tempfile.TemporaryDirectory() as td:
+            (Path(td) / "k.env").write_text('# keys\nexport CLOUDFLARE_ACCOUNT_ID=abc\nCLOUDFLARE_AI_API_TOKEN="tok en#1"\nX=1 # note\n', encoding="utf-8")
+            env = gen.read_env(Path(td) / "k.env")
+        ok = env == {"CLOUDFLARE_ACCOUNT_ID": "abc", "CLOUDFLARE_AI_API_TOKEN": "tok en#1", "X": "1"} \
+            and "secret" not in gen.mask("CLOUDFLARE_AI_API_TOKEN", "cfut-secret-123456")
+        check("gen: .env keys (export, quotes, comments) and masking", ok, str(env))
+        quota = transient = False
+        try:
+            gen.cf_error(429, json.dumps({"errors": [{"code": 3036, "message": "daily free allocation"}]}).encode())
+        except SystemExit as e:
+            quota = "quota" in str(e)
+        try:
+            gen.cf_error(200, json.dumps({"success": False, "errors": [{"code": 3040, "message": "out of capacity"}]}).encode())
+        except gen.Transient:
+            transient = True
+        check("gen: quota is final, 'no capacity' is retried", quota and transient)
+        # lyrics timing: the user's text keeps, the voice gives times; a misheard word sits between neighbours
+        lines = ["Hermes came down at night", "Gonna give the spark away"]
+        heard = [(0.5, 0.9, "Hermes"), (1.0, 1.2, "came"), (1.25, 1.5, "down"), (1.6, 1.7, "at"), (1.8, 2.2, "night"),
+                 (3.0, 3.3, "going"), (3.4, 3.6, "give"), (3.7, 3.8, "the"), (3.9, 4.3, "spark"), (4.4, 4.9, "away")]
+        timed = gen.align_words(lines, heard)
+        with tempfile.TemporaryDirectory() as td:
+            gen.write_lrc(Path(td) / "s.lrc", list(zip(lines, timed)))
+            back = _lyrics.read_lrc(Path(td) / "s.lrc")
+        ok = [(l["t"], l["text"]) for l in back] == [(0.5, "Hermes came down at night"), (3.4, "Gonna give the spark away")] \
+            and back[1]["words"][0] == [3.4, "Gonna"] and back[0]["words"][-1] == [1.8, "night"]
+        check("gen: voice -> lyric line times (enhanced LRC, first word kept)", ok, str([(l["t"], l["text"]) for l in back]))
+    except Exception as e:  # noqa: BLE001
+        check("gen: offline checks", False, repr(e))
 
     # song: parts and lines on the demo song with known answers
     if not a.quick:

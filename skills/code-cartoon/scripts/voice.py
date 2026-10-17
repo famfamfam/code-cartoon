@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Speak the "voice" cues of a project: text -> audio/voice/<id>.wav (cached by text + voice).
 
-    python voice.py <project> [--fit] [--engine piper|system|files] [--model NAME] [--rate 1.0]
+    python voice.py <project> [--fit] [--engine piper|system|cloud|files] [--model NAME] [--rate 1.0]
     (or: cartoon voice [--fit])
 
 cues.js:
@@ -18,6 +18,10 @@ Engines
           check it before commercial use.
   system  The OS voice, nothing to install: Windows SAPI ("Microsoft Irina Desktop" for ru-RU),
           macOS `say`, Linux espeak-ng. "model" = voice name (optional), "lang" = e.g. "ru-RU".
+  cloud   A speech service (scripts/gen.py, keys: cartoon gen keys). Cloudflare Workers AI:
+          "model": "aura-2-en" (default) with "speaker": "luna" | "orion" | "athena" | ... (English),
+          "aura-2-es" (Spanish), "melotts" with "lang": en es fr zh jp kr. No Russian there: use piper.
+          Paid per character beyond the free daily neurons; "rate" is ignored.
   files   Your own recordings: audio/voice/<id>.wav, or "file": "path" on the cue.
 
 --fit sets each voice cue's "dur" to the spoken length + 0.15 s (d.caption(id) uses it) and warns
@@ -133,10 +137,13 @@ def main():
                 piper(e["text"], out, cfg)
             elif engine == "system":
                 system_tts(e["text"], out, cfg)
+            elif engine == "cloud":
+                import gen
+                gen.speech(e["text"], out, cfg)
             elif engine == "files":
                 files(e.get("text", ""), out, cfg, e, project)
             else:
-                raise SystemExit(f"unknown voice engine '{engine}' (piper | system | files)")
+                raise SystemExit(f"unknown voice engine '{engine}' (piper | system | cloud | files)")
             meta.write_text(json.dumps({"key": key}), encoding="utf-8")
         durs[e["id"]] = duration(out)
         print(f"  {e['t']:7.2f}s  {durs[e['id']]:5.2f}s  {e['id']:<12} {'(cached) ' if cached and not a.force else ''}{e.get('text', '')[:60]}")

@@ -54,6 +54,9 @@ Engines:
   huggingface.co/rhasspy/piper-voices): check it before commercial use.
 - `system` — the OS voice, nothing to install: Windows SAPI (`"lang": "ru-RU"` picks "Microsoft Irina"),
   macOS `say`, Linux `espeak-ng`. Lower quality, always available.
+- `cloud` — a speech service (`references/generate.md`, keys via `cartoon gen keys`): Cloudflare
+  `"model": "aura-2-en"` with `"speaker": "orion"` (40 English voices), `aura-2-es`, `melotts`
+  (`"lang"`: en es fr zh jp kr). No Russian there. Free within the daily neurons, then per character.
 - `files` — the user's own recordings: `audio/voice/<id>.wav` or `"file": "path"` on the cue.
 
 ## Your music, your rhythm

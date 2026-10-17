@@ -102,6 +102,16 @@ next free number).
 | 88 | a cast shadow is invisible | a black shadow on a black background | light the wall first (a gradient in the light's colour), then the shadow on it (`color: "#050507", colorA: 1`), then the figure |
 | 89 | a part draft (`cartoon cut --size 960x540`) has everything in the wrong place | the scene uses fixed 1920x1080 coordinates | draft at the full size, or lay the scene out from `W`, `H` |
 
+## Generative services (`scripts/gen.py`, `references/generate.md`)
+| # | symptom | cause | fix |
+|---|---|---|---|
+| 90 | the same `--seed` gives another picture | only FLUX.2 [klein] 9B on Workers AI follows the seed (klein 4B, FLUX.2 dev, SDXL ignore it) | `--model klein9`, or keep the file: the cache and `SOURCES.md` keep it; do not regenerate a picture that is already engraved |
+| 91 | a vision model reports a watermark, text or a hand that is not in the frame | it invents details | a hint only: look at the frame (`cartoon frames --zoom`) before changing anything |
+| 92 | `transcribe` without the lyrics gives wrong words in the LRC | Whisper mishears sung words, more on a full mix | `--lyrics lyrics.txt` (the user's text, the voice's times) and the vocal stem |
+| 93 | every call fails with code 3036 | the free 10 000 neurons of the day are used up | wait for 00:00 UTC or turn on the paid plan; the cache keeps what was made |
+| 94 | an engraving of a generated dark object (wood, bronze) on black is almost empty | `--lo 0.5` blacks out a dark subject | `--lo 0.12 --hi 0.75 --gamma 0.9 --local 0.35` |
+| 95 | keys end up in git | `.env` in a project that is pushed | keys in `~/.config/code-cartoon/keys.env` (`cartoon gen keys --from`); new projects ignore `.env` |
+
 ## Sound
 | # | symptom | cause | fix |
 |---|---|---|---|

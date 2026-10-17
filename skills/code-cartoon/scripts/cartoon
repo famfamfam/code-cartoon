@@ -15,6 +15,7 @@
 #   cartoon share out.mp4             light MP4 + GIF     cartoon analyze ref.mp4 -o dir    cartoon roto clip.mp4 .
 #   cartoon photo . --photo p.jpg     prepare photo3d assets   cartoon palettes .   one frame in every palette
 #   cartoon engrave SRC assets/eng/NAME --height 1100   a picture -> white engraver's lines (engine/engraving.js)
+#   cartoon gen image|text|speech|transcribe|models|keys ...   generative services (Cloudflare Workers AI, any OpenAI-compatible LLM)
 #   cartoon example <name> <dir>      build a bundled example project (list: cartoon example)
 #   cartoon doctor                    check the machine   cartoon selfcheck    check the skill itself
 #
@@ -44,6 +45,7 @@ case "$cmd" in
   roto)                    py roto_extract.py "$@" ;;
   photo)                   py prep_photo.py "$@" ;;
   engrave)                 py engrave.py "$@" ;;
+  gen)                     py gen.py "$@" ;;
   palettes)                exec bash "$HERE/palette_gallery.sh" "$@" ;;
   example)                 exec bash "$HERE/example.sh" "$@" ;;
   doctor)                  exec bash "$HERE/doctor.sh" "$@" ;;

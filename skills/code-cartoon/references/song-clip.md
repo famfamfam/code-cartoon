@@ -11,7 +11,9 @@ time; the song only supplies the times.
 - The lyrics as text, with the tags exactly as in Suno/Udio (`[Verse 1]`, `[Chorus]`, `[Bridge]`, ...).
   Without tags the stanzas still work (a repeated stanza = the chorus).
 - The vocal stem (Suno: "Get Stems" -> Vocals) — strongly recommended: the line timing becomes precise.
-  Or an LRC file if they have one.
+  Or an LRC file if they have one. With a speech service (`cartoon gen keys` shows it), the stem also
+  gives word times: `cartoon gen transcribe audio/vocals.wav --lyrics audio/lyrics.txt` writes an
+  enhanced `audio/song.lrc` (the user's text, Whisper's times), then `cartoon song --lrc audio/song.lrc`.
 - The full clip, a cut for Reels, or both; formats (16:9 full + 9:16 cut is the usual pair).
 - The worlds: which style for verses, which for the chorus (show `assets/themes.jpg`), the motif of the chorus.
 

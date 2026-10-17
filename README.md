@@ -43,7 +43,7 @@ by Ela & Sixio, 2:37, made from the track alone. Click the preview for the full 
 | Retro halftone, newspaper collage | `retro`, `collage` | print dots, misregistration, torn paper |
 | Glass and chrome 3D | `--template 3d` | Three.js materials, particles, logos |
 | Coloured-pencil 3D | `engine/pencil3d.js`, `sky`, `storm`, `dusk` | planes, cars and cumulus clouds in real 3D, drawn in coloured pencil with boiling outlines; a flight simulation for chases and dogfights |
-| Engravings from pictures | `cartoon engrave`, `engine/engraving.js` | museum statues, frescoes, old prints, cloud photos or your own cover as white engraver's lines on black, lit in colour |
+| Engravings from pictures | `cartoon engrave`, `engine/engraving.js` | museum statues, frescoes, old prints, cloud photos, your own cover or a generated picture (`cartoon gen image`) as white engraver's lines on black, lit in colour |
 | Photo + 3D | `--template photo3d` | your photo with a living camera, a picture that pops up, a 3D world |
 | Rotoscope hybrid | any | a filmed or generated clip redrawn in the chosen style |
 | Clip to a song | `--template clip` | the parts of your song (Suno, Udio, your own, instrumentals too) as worlds, the lyrics written as they are sung, a cut for Reels |
@@ -72,6 +72,8 @@ line. Preview of all palettes: [`skills/code-cartoon/assets/themes.jpg`](skills/
 - HyperFrames downloads a headless Chrome the first time it renders (about 150 MB).
 - Optional, for narration: `pip install piper-tts`. Without it, the system voice of Windows, macOS or
   Linux (`espeak-ng`) works.
+- Optional, for generative services (`cartoon gen`): a Cloudflare account (Workers AI has a free daily
+  allowance) or any OpenAI-compatible API key.
 - On Windows, use Git Bash. Claude Code's Bash tool already runs it.
 
 Check everything with `skills/code-cartoon/scripts/cartoon doctor`.
@@ -143,6 +145,9 @@ and keeps the console in UTF-8. You rarely type it yourself; Claude does.
 - Narration with [Piper](https://github.com/OHF-Voice/piper1-gpl) (Russian and English voices, local),
   the system voice, or your own recordings. Music ducks under the voice.
 - Your own song: `cartoon beats` finds the beat and the drop and moves events onto the grid.
+- Generative services, if you add keys (`cartoon gen`): pictures from FLUX.2 to engrave or trace, a
+  second look at a frame by a vision model, English narration voices, and lyric times from the vocal stem
+  (Whisper, word by word, laid over your lyrics). Cloudflare Workers AI or any OpenAI-compatible LLM.
 - A clip to a song: `cartoon song` finds the parts of the song (from the tags of the lyrics, the music
   and the voice), times every lyric line (from the vocal stem, an LRC file or the bars) and makes a
   karaoke preview to check the timing before rendering. The picture is locked to the beat.
@@ -163,14 +168,15 @@ and keeps the console in UTF-8. You rarely type it yourself; Claude does.
 
 ## Privacy
 
-Everything runs locally: drawing, rendering, sound and narration. The skill sends nothing anywhere and
-has no telemetry. Network access is needed only to install dependencies, the headless Chrome and Piper
-voices. The skill treats photos of people, especially children, as private and does not publish them.
+Everything runs locally: drawing, rendering, sound and narration. The skill has no telemetry. Network
+access is needed only to install dependencies, the headless Chrome and Piper voices, and for
+`cartoon gen` if you set up a generative service with your own keys: then what you ask it for (a prompt,
+a picture, a voice) goes to that service. The skill treats photos of people, especially children, as private and does not publish them.
 See [docs/PRIVACY.md](docs/PRIVACY.md).
 
 ## Status
 
-Version 1.3.0. Tested on Windows 11 (Git Bash) with Node 24, Python 3.14 and HyperFrames 0.8.164;
+Version 1.4.0. Tested on Windows 11 (Git Bash) with Node 24, Python 3.14 and HyperFrames 0.8.164;
 CI checks the scripts and renders the templates on Ubuntu and checks the scripts on Windows. The song
 analysis is tested on a synthesized song with known answers and was used on a real 2.5-minute
 instrumental (a dogfight clip in pencil 3D); tell us how it does on yours.
