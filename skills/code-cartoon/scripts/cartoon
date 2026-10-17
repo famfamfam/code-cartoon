@@ -14,6 +14,7 @@
 #   cartoon sheet out.mp4 -n 12       contact sheet       cartoon frames ...   zoom crops / twitch & jump detector
 #   cartoon share out.mp4             light MP4 + GIF     cartoon analyze ref.mp4 -o dir    cartoon roto clip.mp4 .
 #   cartoon photo . --photo p.jpg     prepare photo3d assets   cartoon palettes .   one frame in every palette
+#   cartoon engrave SRC assets/eng/NAME --height 1100   a picture -> white engraver's lines (engine/engraving.js)
 #   cartoon example <name> <dir>      build a bundled example project (list: cartoon example)
 #   cartoon doctor                    check the machine   cartoon selfcheck    check the skill itself
 #
@@ -42,6 +43,7 @@ case "$cmd" in
   analyze)                 py analyze_reference.py "$@" ;;
   roto)                    py roto_extract.py "$@" ;;
   photo)                   py prep_photo.py "$@" ;;
+  engrave)                 py engrave.py "$@" ;;
   palettes)                exec bash "$HERE/palette_gallery.sh" "$@" ;;
   example)                 exec bash "$HERE/example.sh" "$@" ;;
   doctor)                  exec bash "$HERE/doctor.sh" "$@" ;;

@@ -1,5 +1,23 @@
 # Changelog
 
+## 1.3.0 — 2026-10-17
+
+Engravings from pictures: lessons from a second real clip ("Hermes Brings AI": museum statues, a fresco and
+the artist's cover as white engraver's lines, gold and violet light).
+
+- **`cartoon engrave`** (`scripts/engrave.py`): a picture -> white engraver's lines on black, three variants
+  for the boil. Lines or stipple, a tone curve that drops a museum backdrop, local contrast for faces in shade,
+  light contours, a traced mask with an inset (no halo), plain-backdrop and blue-sky removal, inverted prints,
+  edge fades; `--grid` writes the source with a labelled grid to read crops and mask points off.
+- **`engine/engraving.js`** (`Sketch.engraving`, in the template): draws engravings with coloured light
+  (`tint`), darkness round a light (`dark`), a print-from-the-top reveal, CRT tearing, a black-silhouette
+  shadow, `P()` to anchor sparks to a point of the picture, `crop()` for windows; the variant is wrapped
+  before t = 0.
+- `references/engraving.md`: the pipeline, options, public-domain and CC0 sources (Commons API with a licence
+  filter, MET Open Access, NOAA), motifs (rays, a pulled checker grid, windows, an accelerating spread, a
+  moth at the light) and the cost.
+- 11 new pitfalls; storyboard: motion into the loudest part, a two-sided ending shown, not said.
+
 ## 1.2.1 — 2026-10-17
 
 Fixes from a code review of 1.2.0.

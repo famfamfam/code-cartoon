@@ -171,6 +171,12 @@ simulated samples), `P3.lag` (a camera aim that lags), `P3.horizon` (a sky gradi
 camera), `P3.line` (trails) and `P3.draw(d, cam, list, world)`
 (`world.keep`: puffs never hide these points). Draw it inside a normal scene; full guide: `pencil3d.md`.
 
+## Engravings
+`engine/engraving.js` (loaded by the template) adds `Sketch.engraving`: `load(names)`, `decode` (as
+`setup`), `draw(ctx, name, { t, x, y, h, tint, dark, reveal, glitch, flip, color })` -> `{ P(px, py) }`,
+`crop(ctx, [name, sx, sy, sw, sh], x, y, w, h, { t, tint })`, `variant(t)`. Pictures come from
+`cartoon engrave`; full guide: `engraving.md`.
+
 ## Palettes
 `Sketch.usePalette(name)`, `Sketch.withPalette(name, fn)`, `Sketch.col(role, a)`, `Sketch.has(role)`,
 `Sketch.mix(hex1, hex2, k)`, `Sketch.rgba(hex, a)`. Roles: `paper tooth line soft guide a1 a2 a3 warm` +

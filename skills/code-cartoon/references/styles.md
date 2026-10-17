@@ -100,6 +100,14 @@ Common to all hand-drawn styles:
 - Comes after a 2D pencil intro (an iris or a flash into the 3D world); the camera changes with the
   parts (side, chase, over the tail, into the sun). Details: `pencil3d.md`.
 
+## Engravings from pictures — `engine/engraving.js`, `cartoon engrave`, a dark palette
+- Museum statues, frescoes, old prints, cloud photos, the user's own cover: white engraver's lines on
+  black (`cartoon engrave`), three variants that swap 6 times a second (the lines boil).
+- Coloured light on the lines (`tint`), darkness round a light (`dark`), printed from the top
+  (`reveal`), CRT tearing on hits (`glitch`); one accent colour per force.
+- Around them: thin radiating rays, a checker grid pulled into a point, small windows with crops,
+  circuit traces, CRT lines in `post`. Titles in a Garamond-like serif. Details: `engraving.md`.
+
 ## Photo + 3D — `--template photo3d`
 - A **real photo** with a living camera (slow Ken Burns), falling leaves in front (blurred near ones),
   a warm light leak, film grain, vignette: realism comes from the photo, not from 3D people.

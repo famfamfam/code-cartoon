@@ -1,6 +1,6 @@
 ---
 name: code-cartoon
-description: Makes animated videos as CODE (HTML canvas/JS, 3D with Three.js) rendered to MP4 with HyperFrames, with synthesized sound and optional narration. Hand-drawn styles (pencil, chalk, blueprint, notebook, kraft, neon), a child's crayons, Russian lubok print, retro halftone, newspaper collage, glass/chrome 3D, coloured-pencil 3D (planes, cars, clouds), real photo + 3D pop-up stories, hybrid with a reference video (rotoscope), animated clips to a song (Suno/Udio) with the lyrics on the beat and a cut for Reels. Use when asked for a cartoon, animation, explainer, intro, reel/short, motion graphics "made with code", "in pencil / sketch style", "like this example", a music video / lyric video to their song, or to bring a drawing or a photo to life. Not for neural video generation (Sora/Veo/Kling), editing existing footage with subtitles, still images or slide decks.
+description: Makes animated videos as CODE (HTML canvas/JS, 3D with Three.js) rendered to MP4 with HyperFrames, with synthesized sound and optional narration. Hand-drawn styles (pencil, chalk, blueprint, notebook, kraft, neon), a child's crayons, Russian lubok print, retro halftone, newspaper collage, glass/chrome 3D, coloured-pencil 3D (planes, cars, clouds), engravings made from museum photos and the user's own art, real photo + 3D pop-up stories, hybrid with a reference video (rotoscope), animated clips to a song (Suno/Udio) with the lyrics on the beat and a cut for Reels. Use when asked for a cartoon, animation, explainer, intro, reel/short, motion graphics "made with code", "in pencil / sketch style", "like this example", a music video / lyric video to their song, or to bring a drawing or a photo to life. Not for neural video generation (Sora/Veo/Kling), editing existing footage with subtitles, still images or slide decks.
 when_to_use: "Triggers in any language, e.g. мультик, анимация кодом, рисованный ролик, рилс, заставка, эксплейнер, оживить рисунок, клип на песню, клип для Suno, в стиле карандаша / мела / лубка; cartoon, animation, animated explainer, reel, intro, motion graphics, hand-drawn video, music video / lyric video for my song, bring my drawing to life."
 argument-hint: "[story] [style/palette] [format 9:16|16:9|1:1|4:5] [length, s]"
 license: MIT
@@ -45,6 +45,7 @@ commands from inside the project directory.
 | `cartoon analyze ref.mp4 -o refs/analysis/ref1` | a reference video in numbers |
 | `cartoon roto clip.mp4 . --name hero` | hybrid: video -> line drawings per frame |
 | `cartoon photo . --photo p.jpg --image drawing.jpg [--face X,Y,R]` | prepare photo3d pictures |
+| `cartoon engrave refs/zeus.jpg assets/eng/zeus --height 1100 [--mask m.json --inset 8]` / `--grid 100` | a picture -> white engraver's lines (draw with `Sketch.engraving`); a grid to trace crops and masks |
 | `cartoon share out.mp4 --gif` | light MP4 + GIF/WebP preview |
 | `cartoon doctor` | check the machine |
 
@@ -58,6 +59,7 @@ Read a reference when you reach its step:
 - `references/engine-api.md` — the 2D engine API, worlds and cameras, transitions
 - `references/pencil3d.md` — pencil 3D: meshes, clouds, flight simulation, guns, trails, cameras
 - `references/photo3d.md` — the photo + 3D template and kit3d
+- `references/engraving.md` — engravings from pictures: sources and licences, `cartoon engrave`, light, motifs
 - `references/recipes.md` — tested story recipes (bring a drawing to life, dive into a picture, two worlds, photo + 3D)
 - `references/storyboard.md` — story and storyboard rules, table template
 - `references/sound.md` — effect types, music moods, narration, your music and the beat

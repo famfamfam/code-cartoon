@@ -94,7 +94,7 @@ def main():
     # js syntax
     node = shutil.which("node")
     if node:
-        js = [SKILL / "assets/template/engine/sketch.js", SKILL / "assets/template/engine/pencil3d.js", SKILL / "assets/template/engine/palettes.js", SKILL / "assets/template/scene.js", SKILL / "assets/template/cues.js",
+        js = [SKILL / "assets/template/engine/sketch.js", SKILL / "assets/template/engine/pencil3d.js", SKILL / "assets/template/engine/engraving.js", SKILL / "assets/template/engine/palettes.js", SKILL / "assets/template/scene.js", SKILL / "assets/template/cues.js",
               SKILL / "assets/template-clip/scene.js", SKILL / "assets/template-clip/cues.js"]
         bad = [p.name for p in js if subprocess.run([node, "--check", str(p)], capture_output=True).returncode != 0]
         mods = [SKILL / "assets/template-3d/scene3d.js", SKILL / "assets/template-photo3d/scene3d.js", SKILL / "assets/template-photo3d/kit3d.js"]
@@ -122,6 +122,20 @@ console.log(JSON.stringify([4, 4.8, 4.98, 5.02, 5.2, 6].map((t) => [t, Math.abs(
             check("pencil3d: a jump in a path does not bank the plane", ok, " ".join(f"{t}s {b:.0f}deg {v:.0f}m/s" for t, b, v in rows))
         except ValueError:
             check("pencil3d: a jump in a path does not bank the plane", False, (r.stderr or r.stdout)[-200:])
+        # engraving: the variant of a drawing that starts before 0 (beatLock) is never negative
+        probe = r"""
+global.window = global; window.Sketch = { load() {}, asset() {} }; require(process.argv[2]);
+const E = window.Sketch.engraving;
+console.log(JSON.stringify([-0.4, -0.1, 0, 0.1, 0.5, 1.7].map((t) => E.variant(t))));
+"""
+        with tempfile.TemporaryDirectory() as td:
+            (Path(td) / "eng.js").write_text(probe, encoding="utf-8")
+            r = subprocess.run([node, str(Path(td) / "eng.js"), str(SKILL / "assets/template/engine/engraving.js")], capture_output=True, text=True)
+        try:
+            vs = json.loads(r.stdout)
+            check("engraving: the variant is wrapped before t = 0", all(v in (0, 1, 2) for v in vs), str(vs))
+        except ValueError:
+            check("engraving: the variant is wrapped before t = 0", False, (r.stderr or r.stdout)[-200:])
         # ...and a plane that speeds up from rest is not a jump: its time window stays whole
         start = r"""
 global.window = global; window.Sketch = {}; require(process.argv[2]);

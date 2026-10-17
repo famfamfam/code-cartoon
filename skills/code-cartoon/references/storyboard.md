@@ -52,4 +52,7 @@ The song sets the timing; the storyboard is by **parts**, not by seconds (`carto
 | outro1 | 3 | 39.7–end | poster: the sun + the title | still | nothing fast | — | iris |
 Rules: the twist is the first chorus; the chorus motif grows with each repeat; something new on every bar,
 small hits on beats, big changes only between parts; a cut for Reels = one bar before a chorus to its end.
+The way into the loudest part wants motion that grows (something spreading and speeding up, the camera
+pulling back faster and faster), not a new still picture. A two-sided ending is shown, not said: a symbol
+(a moth at a light) and a colour that changes on the last chord.
 Details: `references/song-clip.md`.

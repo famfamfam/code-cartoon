@@ -88,6 +88,20 @@ next free number).
 | 77 | the sky turns light/dark in one drawing while the camera rolls | a vertical gradient with the horizon from the pitch only | the gradient along world up as the frame sees it: `P3.horizon(cam, ...)` |
 | 78 | the camera jumps when the target passes close to it | pushed "away from the target": the direction flips as it passes | push along a stable axis (up), by an amount that grows smoothly |
 
+## Engravings (`engine/engraving.js`, `references/engraving.md`)
+| # | symptom | cause | fix |
+|---|---|---|---|
+| 80 | a figure cut from a picture keeps a grey halo of its old background | the mask edge is feathered outwards, and local contrast lifts the background | `--mask ... --inset 6–9 --feather 3` |
+| 81 | a face in shade becomes mush in the engraving | a global tone curve; lines too coarse for a small face | `--local 0.4–0.5`, `--spacing 3`, engrave at the size it is shown (`--height` 1500 for a full figure) |
+| 82 | stipple engravings look sparse and noisy in the video | dots at video size; their probability follows a dark tone | `--style lines` (the default) |
+| 83 | generated clouds look like stone balls or bubbles with holes | spheres or metaballs with normals from small puffs | engrave a public-domain cloud photo (NOAA) with `--fade` |
+| 84 | the "image" downloaded from Commons does not open | throttled: the file is an HTML error page | a User-Agent, 2–3 s between requests; check every file with Pillow |
+| 85 | a museum object keeps its grey gradient backdrop | `--bg` measures the colour at the border; a gradient differs from it | trace a mask on `--grid` |
+| 86 | the twist is a full-frame violet wash, the subject a small figure in a corner | a long global flash plus a strong grid behind a figure that enters from off-frame | the subject big and centred from the first drawing; a flash ≤ 0.4 that dies in ~0.3 s; the grid a ghost (alpha ≤ 0.1) |
+| 87 | an empty drawing between two objects that change on a bar line | the old one is gone before the new one starts to appear | the new one appears over the old one (cross-fade over ~0.3 bar) |
+| 88 | a cast shadow is invisible | a black shadow on a black background | light the wall first (a gradient in the light's colour), then the shadow on it (`color: "#050507", colorA: 1`), then the figure |
+| 89 | a part draft (`cartoon cut --size 960x540`) has everything in the wrong place | the scene uses fixed 1920x1080 coordinates | draft at the full size, or lay the scene out from `W`, `H` |
+
 ## Sound
 | # | symptom | cause | fix |
 |---|---|---|---|

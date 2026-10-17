@@ -43,6 +43,7 @@ by Ela & Sixio, 2:37, made from the track alone. Click the preview for the full 
 | Retro halftone, newspaper collage | `retro`, `collage` | print dots, misregistration, torn paper |
 | Glass and chrome 3D | `--template 3d` | Three.js materials, particles, logos |
 | Coloured-pencil 3D | `engine/pencil3d.js`, `sky`, `storm`, `dusk` | planes, cars and cumulus clouds in real 3D, drawn in coloured pencil with boiling outlines; a flight simulation for chases and dogfights |
+| Engravings from pictures | `cartoon engrave`, `engine/engraving.js` | museum statues, frescoes, old prints, cloud photos or your own cover as white engraver's lines on black, lit in colour |
 | Photo + 3D | `--template photo3d` | your photo with a living camera, a picture that pops up, a 3D world |
 | Rotoscope hybrid | any | a filmed or generated clip redrawn in the chosen style |
 | Clip to a song | `--template clip` | the parts of your song (Suno, Udio, your own, instrumentals too) as worlds, the lyrics written as they are sung, a cut for Reels |
@@ -169,7 +170,7 @@ See [docs/PRIVACY.md](docs/PRIVACY.md).
 
 ## Status
 
-Version 1.2.1. Tested on Windows 11 (Git Bash) with Node 24, Python 3.14 and HyperFrames 0.8.164;
+Version 1.3.0. Tested on Windows 11 (Git Bash) with Node 24, Python 3.14 and HyperFrames 0.8.164;
 CI checks the scripts and renders the templates on Ubuntu and checks the scripts on Windows. The song
 analysis is tested on a synthesized song with known answers and was used on a real 2.5-minute
 instrumental (a dogfight clip in pencil 3D); tell us how it does on yours.
