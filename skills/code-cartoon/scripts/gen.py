@@ -2,18 +2,24 @@
 """Generative services: pictures, text (LLMs, a look at a picture), speech, lyrics timing from a voice.
 
   cartoon gen keys [--from OTHER/.env]          which services have keys (masked); --from copies known keys
-  cartoon gen models [image|text|vision|speech|asr|video]   the live catalogue of the configured services
-  cartoon gen image "prompt" refs/sky.png [--model klein9] [--aspect 16:9 | --size 1920x1088] [--seed 7]
-                    [--n 4] [--ref in.png ...] [--steps N] [--negative "..."] [--no-cache]
+  cartoon gen models [image|text|vision|speech|asr|video] [--service fal] [--q words]   the live catalogues
+  cartoon gen info fal-ai/z-image/base          a fal model: input fields, defaults, price (its llms.txt)
+  cartoon gen image "prompt" refs/sky.png [--model klein9 | fal-ai/z-image/base] [--aspect 16:9 | --size 1920x1088]
+                    [--seed 7] [--n 4] [--ref in.png ...] [--steps N] [--negative "..."] [--param k=v] [--yes] [--no-cache]
+  cartoon gen video "prompt" out.mp4 --model fal-ai/kling-video/v3/standard/text-to-video [--image first.png]
+                    [--seconds 5] [--aspect 16:9] [--param k=v] [--yes]
+  cartoon gen fal <model> OUT [-p k=v ...] [--input in.json] [--yes]   any fal model (speech, upscale, 3D...)
   cartoon gen text "prompt" [--model gpt-oss] [--system "..."] [--image frame.png ...] [--json] [-o out.txt]
   cartoon gen speech "text" audio/voice/x.wav [--model aura-2-en --voice luna]   (or "engine": "cloud" in cues.js voice)
   cartoon gen transcribe audio/vocals.wav [--lyrics lyrics.txt] [--lang ru] [-o audio/song.lrc]
-  cartoon gen video ...                         no video service yet (Cloudflare has no video models)
 
 "prompt" may be @file.txt or - (stdin). Services:
   cloudflare  Workers AI: FLUX.2 / FLUX.1 / SDXL / Leonardo pictures, ~40 LLMs (some see pictures), Whisper with
               word times, Deepgram Aura and MeloTTS speech. 10 000 free "neurons" a day per account, then
               paid. Keys: CLOUDFLARE_ACCOUNT_ID + CLOUDFLARE_AI_API_TOKEN (a token with Workers AI Read + Edit).
+  fal         fal.ai: hundreds of image, video, speech, 3D models, all paid from prepaid credits. Key: FAL_KEY.
+              A fal call without --yes only prints the model, the input and the estimated price, and exits 3:
+              the user agrees first (references/generate.md).
   openai      any OpenAI-compatible chat API (OpenRouter, Groq, a local Ollama or LM Studio) for `text`:
               CARTOON_LLM_BASE_URL (e.g. http://localhost:11434/v1), CARTOON_LLM_API_KEY, CARTOON_LLM_MODEL.
 Keys are read from the environment, then ./.env (the project; never commit it), then
@@ -31,8 +37,8 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 CACHE = Path(os.environ.get("CARTOON_GEN_CACHE", Path.home() / ".cache" / "code-cartoon" / "gen"))
 KEYS_FILE = Path(os.environ.get("CARTOON_KEYS", Path.home() / ".config" / "code-cartoon" / "keys.env"))
-KEY_NAMES = ["CLOUDFLARE_ACCOUNT_ID", "CLOUDFLARE_AI_API_TOKEN", "CARTOON_LLM_BASE_URL", "CARTOON_LLM_API_KEY", "CARTOON_LLM_MODEL"]
-SECRET = {"CLOUDFLARE_AI_API_TOKEN", "CARTOON_LLM_API_KEY"}
+KEY_NAMES = ["CLOUDFLARE_ACCOUNT_ID", "CLOUDFLARE_AI_API_TOKEN", "FAL_KEY", "CARTOON_LLM_BASE_URL", "CARTOON_LLM_API_KEY", "CARTOON_LLM_MODEL"]
+SECRET = {"CLOUDFLARE_AI_API_TOKEN", "FAL_KEY", "CARTOON_LLM_API_KEY"}
 
 
 class GenError(SystemExit):
@@ -192,7 +198,281 @@ class OpenAICompat:
         return [{"name": m.get("id"), "task": {"name": "Text Generation"}, "description": ""} for m in d.get("data", [])]
 
 
-PROVIDERS = {"cloudflare": Cloudflare, "openai": OpenAICompat}
+class Fal:
+    """fal.ai: hundreds of models behind one key (FAL_KEY), every call paid from prepaid credits.
+    A model is an endpoint id ("fal-ai/z-image/base"); its schema and price: fal.ai/models/<id>/llms.txt"""
+    name = "fal"
+    tasks = {"image", "video", "any"}
+    API = "https://api.fal.ai/v1"
+
+    def __init__(self, k):
+        if "FAL_KEY" not in k:
+            raise GenError(f"fal: no key. Put FAL_KEY=... into {KEYS_FILE} (fal.ai/dashboard/keys); see cartoon gen keys")
+        self.token = k["FAL_KEY"][0]
+
+    def _req(self, url, body=None):
+        req = urllib.request.Request(url, data=None if body is None else json.dumps(body).encode(),
+                                     method="GET" if body is None else "POST",
+                                     headers={"Authorization": f"Key {self.token}", "Content-Type": "application/json",
+                                              "User-Agent": "code-cartoon-gen"})
+        try:
+            with urllib.request.urlopen(req, timeout=120) as r:
+                return r.status, json.loads(r.read() or b"{}")
+        except urllib.error.HTTPError as e:
+            raw = e.read()
+            try:
+                return e.code, json.loads(raw)
+            except ValueError:
+                return e.code, {"detail": raw[:300].decode("utf-8", "replace")}
+        except (urllib.error.URLError, TimeoutError, ConnectionError) as e:
+            return 0, {"detail": str(e)}
+
+    def fail(self, status, d, what):
+        detail = d.get("detail") if isinstance(d, dict) else d
+        if isinstance(detail, list):        # 422: [{"loc": [...], "msg": ...}]
+            detail = "; ".join(f"{'.'.join(map(str, x.get('loc', [])[1:]))}: {x.get('msg')}" for x in detail if isinstance(x, dict))
+        if status in (401, 403):
+            raise GenError(f"fal: the key was refused ({status}): {detail}")
+        if status == 402 or "balance" in str(detail).lower() or "locked" in str(detail).lower():
+            raise GenError(f"fal: no credits left ({status}): {detail}. Top up at fal.ai/dashboard/billing")
+        raise GenError(f"fal: {what}: status {status}: {detail}  (the schema: cartoon gen info <model>)")
+
+    def run(self, endpoint, inp, timeout=1800):
+        """the queue: submit, wait, fetch the result -> (result, request id)"""
+        st, d = self._req(f"https://queue.fal.run/{endpoint}", inp)
+        if st not in (200, 201, 202) or "request_id" not in d:
+            self.fail(st, d, endpoint)
+        rid, t0, last = d["request_id"], time.time(), ""
+        status_url, response_url = d.get("status_url"), d.get("response_url")
+        while True:
+            st, s = self._req(status_url)
+            state = s.get("status", "") if st in (200, 202) else ""
+            if state == "COMPLETED":
+                break
+            if st not in (200, 202) and st != 0:
+                self.fail(st, s, f"{endpoint} status")
+            if state != last:
+                print(f"  fal: {state.lower().replace('_', ' ') or 'waiting'}" + (f" (#{s['queue_position']})" if s.get("queue_position") else ""), file=sys.stderr)
+                last = state
+            if time.time() - t0 > timeout:
+                raise GenError(f"fal: {endpoint} is not done after {timeout} s (request {rid}: it is still billed if it finishes)")
+            time.sleep(1.5 if time.time() - t0 < 30 else 5)
+        st, res = self._req(response_url)
+        if st != 200:
+            self.fail(st, res, f"{endpoint} result")
+        return res, rid
+
+    def price(self, endpoint):
+        st, d = self._req(f"{self.API}/models/pricing?endpoint_id={urllib.request.quote(endpoint, safe='/')}")
+        ps = d.get("prices") or [] if st == 200 else []
+        return ps[0] if ps else None
+
+    def search(self, q=None, category=None, limit=30):
+        qs = "&".join(f"{k}={urllib.request.quote(str(v))}" for k, v in (("q", q), ("category", category), ("limit", limit), ("sort", "relevant")) if v)
+        st, d = self._req(f"{self.API}/models?{qs}")
+        if st != 200:
+            self.fail(st, d, "search")
+        return [m for m in d.get("models", []) if (m.get("metadata") or {}).get("status", "active") == "active"]
+
+    def models(self):
+        return [{"name": m["endpoint_id"], "task": {"name": m["metadata"].get("category", "")}, "description": m["metadata"].get("description", "")}
+                for m in self.search(limit=100)]
+
+
+PROVIDERS = {"cloudflare": Cloudflare, "openai": OpenAICompat, "fal": Fal}
+
+
+# ---------------------------------------------------------------- fal: schema, price, the paid-call guard
+def fal_info(endpoint, refresh=False):
+    """the model's llms.txt (schema, defaults, price); cached for a day"""
+    p = CACHE / "fal-info" / (re.sub(r"[^\w.-]+", "_", endpoint) + ".txt")
+    if p.exists() and not refresh and time.time() - p.stat().st_mtime < 86400:
+        return p.read_text(encoding="utf-8")
+    req = urllib.request.Request(f"https://fal.ai/models/{endpoint}/llms.txt", headers={"User-Agent": "code-cartoon-gen"})
+    try:
+        with urllib.request.urlopen(req, timeout=60) as r:
+            text = r.read().decode("utf-8", "replace")
+    except urllib.error.HTTPError as e:
+        raise GenError(f"fal: no model '{endpoint}' ({e.code}); find one: cartoon gen models --service fal --q ...")
+    if "## Overview" not in text and "Input Schema" not in text:
+        raise GenError(f"fal: no model '{endpoint}' (find one: cartoon gen models --service fal --q ...)")
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_text(text, encoding="utf-8")
+    return text
+
+
+def fal_summary(text):
+    """the parts of a model's llms.txt worth reading before a call: overview, pricing, input schema"""
+    keep, out = False, []
+    for line in text.splitlines():
+        if line.startswith("## ") or line.startswith("### "):
+            keep = any(s in line for s in ("Overview", "Pricing", "Input Schema"))
+        if keep and line.strip() and not line.startswith("For more details"):
+            out.append(line)
+    return "\n".join(out)
+
+
+def estimate(price, inp, n=1):
+    """(dollars or None, how) from a fal unit price and the input of a call"""
+    if not price:
+        return None, "no price listed"
+    u, p = price.get("unit", ""), float(price.get("unit_price", 0))
+    size = inp.get("image_size")
+    if "megapixel" in u:
+        mp = size["width"] * size["height"] / 1e6 if isinstance(size, dict) else 1.0
+        return p * mp * n, f"${p:g}/MP x {mp:.2f} MP x {n}" + ("" if isinstance(size, dict) else " (preset size: ~1 MP assumed)")
+    if u.startswith("image"):
+        return p * n, f"${p:g}/image x {n}"
+    if "second" in u:
+        secs = next((float(str(inp[k]).rstrip("s")) for k in ("duration", "seconds", "num_seconds", "duration_seconds") if k in inp), None)
+        if secs is None:
+            return None, f"${p:g}/second x the model's default length (pass --param duration=...)"
+        return p * secs * n, f"${p:g}/s x {secs:g} s x {n}"
+    if u.startswith("video"):
+        return p * n, f"${p:g}/video x {n}"
+    return None, f"${p:g} per {u}: priced by tokens or compute, see cartoon gen info"
+
+
+def guard(fal, endpoint, inp, n, yes):
+    """fal is always paid: without --yes, say what it would cost and stop"""
+    price = fal.price(endpoint)
+    cost, how = estimate(price, inp, n)
+    line = f"fal {endpoint}: " + (f"~${cost:.3f}" if cost is not None else "price unknown") + f"  ({how})"
+    if not yes:
+        print(f"PAID CALL, not sent: {line}\n  input: {json.dumps(short(inp), ensure_ascii=False)[:400]}\n"
+              "  Ask the user (model, count, price), then run the same command with --yes.")
+        raise SystemExit(3)
+    print(f"  {line}")
+    return cost, how
+
+
+def short(v):
+    """an input for printing: data URIs cut"""
+    if isinstance(v, dict):
+        return {k: short(x) for k, x in v.items()}
+    if isinstance(v, list):
+        return [short(x) for x in v]
+    if isinstance(v, str) and v.startswith("data:"):
+        return v[:30] + "...(" + str(len(v)) + " chars)"
+    return v
+
+
+def media_urls(res):
+    """every file in a fal result: [(url, content type or file name)]"""
+    out = []
+    if isinstance(res, dict):
+        if isinstance(res.get("url"), str) and res["url"].startswith("http") and ("content_type" in res or "file_name" in res or "width" in res):
+            out.append((res["url"], res.get("content_type") or res.get("file_name") or ""))
+        else:
+            for v in res.values():
+                out += media_urls(v)
+    elif isinstance(res, list):
+        for v in res:
+            out += media_urls(v)
+    return out
+
+
+def fetch(url):
+    """download a result file. Some Pythons (Windows) lack the CA of a CDN: then certifi, then curl"""
+    req = urllib.request.Request(url, headers={"User-Agent": "code-cartoon-gen"})
+    try:
+        with urllib.request.urlopen(req, timeout=600) as r:
+            return r.read()
+    except urllib.error.URLError as e:
+        if "CERTIFICATE_VERIFY_FAILED" not in str(e):
+            raise
+    try:
+        import ssl, certifi
+        with urllib.request.urlopen(req, timeout=600, context=ssl.create_default_context(cafile=certifi.where())) as r:
+            return r.read()
+    except ImportError:
+        pass
+    p = subprocess.run(["curl", "-sfL", "--max-time", "600", url], capture_output=True)
+    if p.returncode or not p.stdout:
+        raise GenError(f"cannot download {url} (certificate check failed; curl: {p.returncode}). pip install certifi")
+    return p.stdout
+
+
+EXT = {"image/png": ".png", "image/jpeg": ".jpg", "image/webp": ".webp", "video/mp4": ".mp4", "audio/mpeg": ".mp3",
+       "audio/wav": ".wav", "audio/x-wav": ".wav", "model/gltf-binary": ".glb", "video/webm": ".webm"}
+
+
+def ext_for(kind, url):
+    if kind in EXT:
+        return EXT[kind]
+    m = re.search(r"\.(\w{2,5})$", kind or "") or re.search(r"\.(\w{2,5})(?:\?|$)", url)
+    return "." + m.group(1).lower() if m else ".bin"
+
+
+def param_value(v):
+    try:
+        return json.loads(v)
+    except ValueError:
+        return v
+
+
+def fal_call(endpoint, inp, out, n=1, yes=False, no_cache=False, meta=None):
+    """run a fal model (cached by its input), save every file it returns as OUT[-i].ext, record them"""
+    fal = provider("fal")
+    key = hashlib.sha1(json.dumps([endpoint, inp], sort_keys=True).encode()).hexdigest()
+    cdir = CACHE / f"fal-{key}"
+    cost = how = rid = None
+    if (cdir / "result.json").exists() and not no_cache:
+        saved = json.loads((cdir / "result.json").read_text(encoding="utf-8"))
+        res, rid, cost, how = saved["result"], saved.get("request"), saved.get("cost"), saved.get("how")
+        print("  (cached: no call, no cost)")
+    else:
+        cost, how = guard(fal, endpoint, inp, n, yes)
+        t0 = time.time()
+        res, rid = fal.run(endpoint, inp)
+        cdir.mkdir(parents=True, exist_ok=True)       # paid for: keep the answer before anything else can fail
+        (cdir / "result.json").write_text(json.dumps({"result": res, "request": rid, "cost": cost, "how": how},
+                                                     ensure_ascii=False, indent=1), encoding="utf-8")
+        print(f"  fal: done in {time.time() - t0:.0f} s, request {rid}")
+    files = []
+    for i, (u, kind) in enumerate(media_urls(res)):
+        f = cdir / f"file-{i:02d}{ext_for(kind, u)}"
+        if not f.exists():
+            try:
+                f.write_bytes(fetch(u))
+            except (GenError, OSError, urllib.error.URLError) as e:
+                raise GenError(f"fal: the result is paid for and kept, but a file did not download ({e}). "
+                               "Run the same command again: it downloads without a new call")
+        files.append(f)
+    out = Path(out)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    stem = out.with_suffix("") if out.suffix else out
+    made = []
+    for i, f in enumerate(files):
+        dst = Path(f"{stem}{'' if len(files) == 1 else '-' + str(i + 1)}{f.suffix}")
+        dst.write_bytes(f.read_bytes())
+        made.append(dst)
+        m = dict(meta or {}, service="fal", model=endpoint, input=short(inp), request=rid,
+                 cost_estimate=round(cost, 4) if cost is not None else None, cost_how=how, date=date.today().isoformat())
+        record_any(dst, m)
+        print(f"  {dst}")
+    if not files:
+        print(json.dumps(short(res), ensure_ascii=False, indent=1)[:3000])
+    return made, res
+
+
+def record_any(out, meta):
+    """OUT.json + a SOURCES.md line for any generated file"""
+    out = Path(out)
+    out.with_suffix(".json").write_text(json.dumps(meta, ensure_ascii=False, indent=1), encoding="utf-8")
+    inp = meta.get("input") or {}
+    src = out.parent / "SOURCES.md"
+    line = (f"- `{out.name}` — generated {meta['date']}: {meta['service']} `{meta['model']}`"
+            + (f", seed {inp['seed']}" if "seed" in inp else "")
+            + (f", ~${meta['cost_estimate']}" if meta.get("cost_estimate") is not None else "")
+            + (f"; prompt: \"{str(inp['prompt'])[:300]}\"" if inp.get("prompt") else "") + "\n")
+    old = src.read_text(encoding="utf-8") if src.exists() else "# Sources\n\n"
+    old = "".join(l + "\n" for l in old.splitlines() if not l.startswith(f"- `{out.name}` — generated "))
+    src.write_bytes((old + line).encode("utf-8"))
+
+
+def is_fal(model):
+    return bool(model) and "/" in model and not model.startswith("@")
 
 
 def provider(name=None, task=None):
@@ -357,6 +637,28 @@ def record(out, meta):
 
 def cmd_image(a):
     prompt = read_prompt(a.prompt)
+    if is_fal(a.model):
+        w, h = dims(a.aspect, a.size, 3840)
+        inp = {"prompt": prompt, "image_size": {"width": w, "height": h}}
+        if a.n > 1:
+            inp["num_images"] = a.n
+        if a.seed is not None:
+            inp["seed"] = a.seed
+        if a.negative:
+            inp["negative_prompt"] = a.negative
+        if a.steps:
+            inp["num_inference_steps"] = a.steps
+        if a.ref:
+            inp["image_urls"] = [data_url(r) for r in a.ref]
+        for kv in a.param:
+            k, _, v = kv.partition("=")
+            inp[k] = param_value(v)
+        made, _ = fal_call(a.model, inp, a.out, a.n, a.yes, a.no_cache)
+        if len(made) > 1:
+            pick(made, Path(a.out).with_name(f"{Path(a.out).stem}-pick.jpg"))
+        return
+    if a.param or a.yes:
+        print("  (--param / --yes are for fal models; ignored)", file=sys.stderr)
     model, kind, side, _ = IMAGE.get(a.model, (a.model, "json", 2048, ""))
     seeded = a.model == "klein9"
     if a.model not in IMAGE and not a.model.startswith("@"):
@@ -595,11 +897,99 @@ def cmd_transcribe(a):
         print("  ! no --lyrics: the lines are Whisper's text (it mishears sung words); give the real lyrics to keep them")
 
 
+# ---------------------------------------------------------------- video and any fal model
+def cmd_video(a):
+    if not is_fal(a.model or ""):
+        raise GenError("video needs a fal model: --model fal-ai/kling-video/v3/standard/text-to-video (find one: "
+                       "cartoon gen models video --service fal; read it: cartoon gen info <model>)")
+    inp = {"prompt": read_prompt(a.prompt)}
+    if a.image:                 # the first-frame field differs per model: take it from the schema
+        fields = re.findall(r"^- \*\*`(\w+)`\*\*", fal_info(a.model), re.M)
+        name = next((f for f in ("image_url", "start_image_url", "first_frame_url", "first_frame_image", "image") if f in fields), None)
+        if not name:
+            raise GenError(f"{a.model} takes no picture (fields: {', '.join(fields)}); an image-to-video model does")
+        inp[name] = data_url(a.image)
+    if a.seconds:
+        inp["duration"] = a.seconds
+    if a.aspect:
+        inp["aspect_ratio"] = a.aspect
+    for kv in a.param:
+        k, _, v = kv.partition("=")
+        inp[k] = param_value(v)
+    fal_call(a.model, inp, a.out, 1, a.yes, a.no_cache)
+
+
+def fal_recover(fal, endpoint, rid):
+    """the result of an earlier (paid) request, without a new call: after a lost download or a timeout"""
+    base = "/".join(endpoint.split("/")[:2])
+    for app in dict.fromkeys([base, endpoint]):
+        st, res = fal._req(f"https://queue.fal.run/{app}/requests/{rid}")
+        if st == 200:
+            return res
+    fal.fail(st, res, f"request {rid}")
+
+
+def cmd_fal(a):
+    """any fal model with its own input fields (read them with cartoon gen info)"""
+    if a.request:
+        fal = provider("fal")
+        res = fal_recover(fal, a.endpoint, a.request)
+        cdir = CACHE / f"fal-request-{a.request}"
+        cdir.mkdir(parents=True, exist_ok=True)
+        (cdir / "result.json").write_text(json.dumps({"result": res, "request": a.request}, ensure_ascii=False), encoding="utf-8")
+        stem = Path(a.out).with_suffix("") if Path(a.out).suffix else Path(a.out)
+        urls = media_urls(res)
+        for i, (u, kind) in enumerate(urls):
+            dst = Path(f"{stem}{'' if len(urls) == 1 else '-' + str(i + 1)}{ext_for(kind, u)}")
+            dst.parent.mkdir(parents=True, exist_ok=True)
+            dst.write_bytes(fetch(u))
+            record_any(dst, {"service": "fal", "model": a.endpoint, "request": a.request, "input": {}, "date": date.today().isoformat()})
+            print(f"  {dst}  (request {a.request}: recovered, no new call)")
+        return
+    inp = json.loads(Path(a.input).read_text(encoding="utf-8")) if a.input else {}
+    for kv in a.param:
+        k, _, v = kv.partition("=")
+        if v.startswith("@") and Path(v[1:]).is_file():      # a local file -> data URI
+            v = json.dumps(data_url(v[1:]) if not v.lower().endswith((".wav", ".mp3", ".m4a", ".ogg")) else
+                           "data:audio/" + Path(v[1:]).suffix[1:] + ";base64," + base64.b64encode(Path(v[1:]).read_bytes()).decode())
+        inp[k] = param_value(v)
+    fal_call(a.endpoint, inp, a.out, int(inp.get("num_images", 1)), a.yes, a.no_cache)
+
+
+def cmd_info(a):
+    text = fal_info(a.endpoint, a.refresh)
+    print(text if a.full else fal_summary(text))
+    try:
+        p = provider("fal").price(a.endpoint)
+        if p:
+            print(f"\nlive price for this account: ${p['unit_price']:g} per {p['unit']} ({p.get('currency', 'USD')})")
+    except GenError:
+        pass
+
+
 # ---------------------------------------------------------------- catalogue, keys
+FAL_CATEGORY = {"image": "text-to-image", "video": "text-to-video", "speech": "text-to-speech", "asr": "speech-to-text"}
+
+
 def cmd_models(a):
     task = a.task
+    if a.service == "fal" or a.q:
+        fal = provider("fal")
+        ms = fal.search(a.q, a.category or FAL_CATEGORY.get(task), a.limit)
+        ids = [m["endpoint_id"] for m in ms]
+        prices = {}
+        for i in range(0, len(ids), 40):
+            qs = "&".join("endpoint_id=" + urllib.request.quote(x, safe="/") for x in ids[i:i + 40])
+            st, d = fal._req(f"{fal.API}/models/pricing?{qs}")
+            prices.update({p["endpoint_id"]: p for p in (d.get("prices") or [])} if st == 200 else {})
+        print(f"fal: {len(ms)} models" + (f" for '{a.q}'" if a.q else "") + " (schema and price of one: cartoon gen info <model>)")
+        for m in ms:
+            md, p = m.get("metadata") or {}, prices.get(m["endpoint_id"])
+            cost = f"${p['unit_price']:g}/{p['unit'].rstrip('s')}" if p else ""
+            print(f"  {md.get('category', '')[:15]:<15} {m['endpoint_id']:<58} {cost:<16} {md.get('display_name', '')[:40]}")
+        return
     for name, cls in PROVIDERS.items():
-        if task and task not in cls.tasks:
+        if name == "fal" or task and task not in cls.tasks:
             continue
         try:
             p = cls(keys())
@@ -619,8 +1009,7 @@ def cmd_models(a):
             tags += [f"${x['price']:g}/{x['unit'].replace('per ', '')}" for x in (props.get("price") or [])[:2] if x.get("price")]
             alias = next((k for d in (IMAGE, TEXT, SPEECH) for k, v in d.items() if (v[0] if isinstance(v, tuple) else v) == m["name"]), "")
             print(f"  {m['task']['name'][:22]:<22} {m['name']:<52} {alias:<14} {', '.join(tags)}")
-    if task == "video":
-        print("video: no service yet. Cloudflare Workers AI has no video models; see references/generate.md")
+    print("fal: hundreds of paid models: cartoon gen models " + (task or "") + " --service fal [--q words]")
 
 
 def cmd_keys(a):
@@ -664,14 +1053,32 @@ def main():
     s.add_argument("--from", dest="from_file", help="copy the known keys from another .env into the user's keys file")
     s = sub.add_parser("models", help="the live catalogue")
     s.add_argument("task", nargs="?", choices=["image", "text", "vision", "speech", "asr", "video"])
+    s.add_argument("--service", choices=list(PROVIDERS)); s.add_argument("--q", help="fal: search words")
+    s.add_argument("--category", help="fal: e.g. text-to-image, image-to-video, image-to-image")
+    s.add_argument("--limit", type=int, default=30)
+    s = sub.add_parser("info", help="fal: a model's input schema, defaults and price (its llms.txt)")
+    s.add_argument("endpoint"); s.add_argument("--full", action="store_true"); s.add_argument("--refresh", action="store_true")
     s = sub.add_parser("image", help="a picture from a prompt")
     s.add_argument("prompt"); s.add_argument("out")
-    s.add_argument("--model", default="klein9", help=", ".join(IMAGE) + " or a full @cf/... id")
+    s.add_argument("--model", default="klein9", help=", ".join(IMAGE) + ", a full @cf/... id, or a fal model id (paid)")
     s.add_argument("--aspect", default="1:1"); s.add_argument("--size", help="WxH (multiples of 16)")
     s.add_argument("--seed", type=int); s.add_argument("--n", type=int, default=1, help="variants with seeds seed..seed+n-1")
-    s.add_argument("--ref", action="append", default=[], help="a reference picture (FLUX.2: up to 4)")
+    s.add_argument("--ref", action="append", default=[], help="a reference picture (FLUX.2: up to 4; fal: image_urls)")
     s.add_argument("--steps", type=int); s.add_argument("--negative")
+    s.add_argument("--param", action="append", default=[], help="fal: an extra input field, k=v (v is JSON if it parses)")
+    s.add_argument("--yes", action="store_true", help="fal: the user agreed to pay for this call")
     s.add_argument("--no-cache", action="store_true")
+    s = sub.add_parser("video", help="a video clip from a fal model (paid)")
+    s.add_argument("prompt"); s.add_argument("out"); s.add_argument("--model", required=True)
+    s.add_argument("--image", help="the first frame (image-to-video models)"); s.add_argument("--seconds")
+    s.add_argument("--aspect"); s.add_argument("--param", action="append", default=[])
+    s.add_argument("--yes", action="store_true"); s.add_argument("--no-cache", action="store_true")
+    s = sub.add_parser("fal", help="any fal model with its own fields (paid)")
+    s.add_argument("endpoint"); s.add_argument("out", help="output path without or with extension; several files get -1, -2 ...")
+    s.add_argument("--param", "-p", action="append", default=[], help="k=v (JSON value if it parses; @file -> data URI)")
+    s.add_argument("--input", help="a JSON file with the whole input")
+    s.add_argument("--request", help="download the result of an earlier request id (no new call, no cost)")
+    s.add_argument("--yes", action="store_true"); s.add_argument("--no-cache", action="store_true")
     s = sub.add_parser("text", help="ask an LLM (with --image: about a picture)")
     s.add_argument("prompt"); s.add_argument("--model", help=", ".join(TEXT) + " or a full id")
     s.add_argument("--provider", choices=list(PROVIDERS)); s.add_argument("--system")
@@ -686,14 +1093,9 @@ def main():
     s.add_argument("audio"); s.add_argument("--lyrics", help="the lyrics (Suno tags ok): keep their text, take the times")
     s.add_argument("--lang"); s.add_argument("--model", default="@cf/openai/whisper-large-v3-turbo")
     s.add_argument("-o", "--output", default="audio/song.lrc")
-    s = sub.add_parser("video", help="(no service yet)")
-    s.add_argument("rest", nargs="*")
     a = ap.parse_args()
-    if a.cmd == "video":
-        raise GenError("no video service yet: Cloudflare Workers AI has no video models. A paid video API "
-                       "(Veo, Kling, Wan...) can be added to PROVIDERS in scripts/gen.py; see references/generate.md")
-    {"keys": cmd_keys, "models": cmd_models, "image": cmd_image, "text": cmd_text, "speech": cmd_speech,
-     "transcribe": cmd_transcribe}[a.cmd](a)
+    {"keys": cmd_keys, "models": cmd_models, "info": cmd_info, "image": cmd_image, "video": cmd_video, "fal": cmd_fal,
+     "text": cmd_text, "speech": cmd_speech, "transcribe": cmd_transcribe}[a.cmd](a)
 
 
 if __name__ == "__main__":

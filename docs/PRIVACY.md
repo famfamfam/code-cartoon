@@ -9,8 +9,9 @@ Claude Code.
 - **Generative services (optional, off by default).** `cartoon gen` works only with keys you put in your
   environment, a project `.env` or `~/.config/code-cartoon/keys.env`. Then it sends what you ask it to
   (a prompt, a picture for `--image`/`--ref`, a voice for `transcribe`, a narration text with the `cloud`
-  voice engine) to that service under your account and its terms (Cloudflare Workers AI, or an
-  OpenAI-compatible API you name). Keys are never printed, logged or written into a project; results are
+  voice engine) to that service under your account and its terms (Cloudflare Workers AI, fal.ai, or
+  an OpenAI-compatible API you name). fal.ai is paid: a call shows its price and is sent only after you
+  agree. Keys are never printed, logged or written into a project; results are
   cached in `~/.cache/code-cartoon/gen`. The skill tells Claude never to send photos of real people,
   especially children, and to say before sending your own song, voice or art.
 - **Network access** happens only when you install things: `npx` downloads HyperFrames, HyperFrames

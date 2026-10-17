@@ -259,6 +259,22 @@ console.log(JSON.stringify([1.05, 1.15, 1.3].map((t) => P3.span(path, t, 0.3).ma
         ok = [(l["t"], l["text"]) for l in back] == [(0.5, "Hermes came down at night"), (3.4, "Gonna give the spark away")] \
             and back[1]["words"][0] == [3.4, "Gonna"] and back[0]["words"][-1] == [1.8, "night"]
         check("gen: voice -> lyric line times (enhanced LRC, first word kept)", ok, str([(l["t"], l["text"]) for l in back]))
+        # fal: price estimates from unit prices, every file of a result, data URIs cut when printed
+        est = [gen.estimate({"unit": "megapixels", "unit_price": 0.01}, {"image_size": {"width": 1000, "height": 2000}}, 2)[0],
+               gen.estimate({"unit": "seconds", "unit_price": 0.14}, {"duration": "5"})[0],
+               gen.estimate({"unit": "seconds", "unit_price": 0.14}, {})[0],
+               gen.estimate({"unit": "images", "unit_price": 0.03}, {}, 3)[0],
+               gen.estimate({"unit": "units", "unit_price": 1}, {})[0]]
+        ok = [round(x, 4) if x is not None else None for x in est] == [0.04, 0.7, None, 0.09, None]
+        check("gen: fal price estimates (MP, seconds, images; unknown stays unknown)", ok, str(est))
+        res = {"images": [{"url": "https://x.fal.media/a.png", "content_type": "image/png", "width": 8},
+                          {"url": "https://x.fal.media/b.png", "content_type": "image/png", "width": 8}],
+               "video": {"url": "https://x.fal.media/c.mp4", "content_type": "video/mp4"}, "seed": 5, "prompt": "https://not-a-file"}
+        urls = gen.media_urls(res)
+        ok = [u for u, _ in urls] == ["https://x.fal.media/a.png", "https://x.fal.media/b.png", "https://x.fal.media/c.mp4"] \
+            and [gen.ext_for(k, u) for u, k in urls] == [".png", ".png", ".mp4"] \
+            and len(json.dumps(gen.short({"image_url": "data:image/png;base64," + "A" * 5000}))) < 120
+        check("gen: fal result files and printable inputs", ok)
     except Exception as e:  # noqa: BLE001
         check("gen: offline checks", False, repr(e))
 

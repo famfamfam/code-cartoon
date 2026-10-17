@@ -46,7 +46,7 @@ commands from inside the project directory.
 | `cartoon roto clip.mp4 . --name hero` | hybrid: video -> line drawings per frame |
 | `cartoon photo . --photo p.jpg --image drawing.jpg [--face X,Y,R]` | prepare photo3d pictures |
 | `cartoon engrave refs/zeus.jpg assets/eng/zeus --height 1100 [--mask m.json --inset 8]` / `--grid 100` | a picture -> white engraver's lines (draw with `Sketch.engraving`); a grid to trace crops and masks |
-| `cartoon gen image "prompt" refs/x.png --size 1152x1536 --seed 11` / `text "..." [--image f.png]` / `speech` / `transcribe vocals.wav --lyrics l.txt` | generative services (Cloudflare Workers AI, any OpenAI-compatible LLM): a source picture to engrave, a second look at a frame, English narration, lyric times from the voice; `gen keys`, `gen models` |
+| `cartoon gen image "prompt" refs/x.png --size 1152x1536 --seed 11` / `video` / `fal <model>` / `text "..." [--image f.png]` / `speech` / `transcribe vocals.wav --lyrics l.txt` | generative services (Cloudflare Workers AI free tier, fal.ai paid, any OpenAI-compatible LLM): a source picture to engrave, a clip to rotoscope, a second look at a frame, English narration, lyric times from the voice; `gen keys`, `gen models [--service fal --q ...]`, `gen info <fal model>`. **Ask before generating; paid calls need the user's yes on the price, then `--yes`** |
 | `cartoon share out.mp4 --gif` | light MP4 + GIF/WebP preview |
 | `cartoon doctor` | check the machine |
 
@@ -93,7 +93,10 @@ mood). Build the story on their answers, not on the title, and check the storybo
 (a bright breakthrough over the darkest part, a victory over a minor fading end are contradictions). Treat photos of real people,
 especially children, as private: never publish them anywhere, and never send them to a generative service
 (`cartoon gen`): it sends prompts, pictures and audio to the user's account at that service. Use it only
-when the user has set keys up, and say what is sent before sending the user's own material.
+when the user has set keys up, and say what is sent before sending the user's own material. Generating
+anything (a picture, a voice, a video) is the user's call: say what for, the model, how many and the price
+(free or paid) and wait for a yes; a fal call prints its price and stops until it is run with `--yes`
+(`references/generate.md`).
 
 ### 1. Environment (once per machine)
 `cartoon doctor`. Needs Node.js 22+, FFmpeg, Python 3 + numpy, scipy, Pillow. Say what you install and why

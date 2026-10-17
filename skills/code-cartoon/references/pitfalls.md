@@ -111,6 +111,8 @@ next free number).
 | 93 | every call fails with code 3036 | the free 10 000 neurons of the day are used up | wait for 00:00 UTC or turn on the paid plan; the cache keeps what was made |
 | 94 | an engraving of a generated dark object (wood, bronze) on black is almost empty | `--lo 0.5` blacks out a dark subject | `--lo 0.12 --hi 0.75 --gamma 0.9 --local 0.35` |
 | 95 | keys end up in git | `.env` in a project that is pushed | keys in `~/.config/code-cartoon/keys.env` (`cartoon gen keys --from`); new projects ignore `.env` |
+| 96 | a fal call is paid but no file arrives (`CERTIFICATE_VERIFY_FAILED` on `*.fal.media`) | the Python on Windows lacks the CDN's CA; the answer was dropped with the error | the answer is kept before the download; the download falls back to certifi, then curl; `cartoon gen fal <model> OUT --request <id>` fetches an earlier result for free |
+| 97 | a fal model returns 422 for `image_url` | field names differ per model (Kling: `start_image_url`) | `cartoon gen info <model>` first; `gen video --image` reads the field from the schema |
 
 ## Sound
 | # | symptom | cause | fix |

@@ -2,7 +2,8 @@
 
 ## 1.4.0 — 2026-10-18
 
-Generative services, starting with Cloudflare Workers AI (a free daily allowance).
+Generative services: Cloudflare Workers AI (a free daily allowance) and fal.ai (paid: pictures, video, any
+model), with a price check before every paid call.
 
 - **`cartoon gen`** (`scripts/gen.py`, standard library only):
   - `image`: FLUX.2 [klein] 9B by default (the only model there that repeats a picture by its seed), FLUX.2
@@ -17,13 +18,19 @@ Generative services, starting with Cloudflare Workers AI (a free daily allowance
   - `transcribe`: Whisper with word times on the vocal stem, laid over the user's lyrics -> an enhanced
     LRC for `cartoon song --lrc`;
   - `models` (the live catalogue with prices), `keys` (masked; `--from` copies keys from another `.env`
-    into `~/.config/code-cartoon/keys.env`); `video` says there is no video service yet.
+    into `~/.config/code-cartoon/keys.env`).
+- **fal.ai** (`FAL_KEY`): `image --model <fal id>` (GPT Image 2, Z-Image, FLUX, ...), `video` (Kling, Veo,
+  Wan, ...; `--image` finds the model's first-frame field), `fal <model> -p k=v` for any model,
+  `models --service fal --q` (search with unit prices), `info <model>` (fields, defaults, price from the
+  model's llms.txt). A fal call without `--yes` prints the estimated price and sends nothing (exit 3); the
+  answer is cached before the download, and `--request <id>` fetches an earlier paid result for free.
+- SKILL.md: generating anything is the user's call; paid calls need a yes on the price.
 - Errors made plain: the daily quota (3036) stops, "no capacity" and 5xx are retried, a refused token says
   which permissions it needs.
 - New projects ignore `.env`. Privacy: SKILL.md, docs/PRIVACY.md and the READMEs say what `cartoon gen`
   sends and that photos of people are never sent.
-- `references/generate.md`; 6 new pitfalls; selfcheck tests the requests, replies, keys and lyric timing
-  offline.
+- `references/generate.md`; 8 new pitfalls; selfcheck tests the requests, replies, keys, lyric timing and
+  fal price estimates offline.
 
 ## 1.3.0 — 2026-10-17
 

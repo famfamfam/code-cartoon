@@ -73,7 +73,7 @@ line. Preview of all palettes: [`skills/code-cartoon/assets/themes.jpg`](skills/
 - Optional, for narration: `pip install piper-tts`. Without it, the system voice of Windows, macOS or
   Linux (`espeak-ng`) works.
 - Optional, for generative services (`cartoon gen`): a Cloudflare account (Workers AI has a free daily
-  allowance) or any OpenAI-compatible API key.
+  allowance), a fal.ai key (paid, pictures and video) or any OpenAI-compatible API key.
 - On Windows, use Git Bash. Claude Code's Bash tool already runs it.
 
 Check everything with `skills/code-cartoon/scripts/cartoon doctor`.
@@ -145,9 +145,11 @@ and keeps the console in UTF-8. You rarely type it yourself; Claude does.
 - Narration with [Piper](https://github.com/OHF-Voice/piper1-gpl) (Russian and English voices, local),
   the system voice, or your own recordings. Music ducks under the voice.
 - Your own song: `cartoon beats` finds the beat and the drop and moves events onto the grid.
-- Generative services, if you add keys (`cartoon gen`): pictures from FLUX.2 to engrave or trace, a
-  second look at a frame by a vision model, English narration voices, and lyric times from the vocal stem
-  (Whisper, word by word, laid over your lyrics). Cloudflare Workers AI or any OpenAI-compatible LLM.
+- Generative services, if you add keys (`cartoon gen`): pictures to engrave or trace, video clips to
+  rotoscope, a second look at a frame by a vision model, English narration voices, and lyric times from
+  the vocal stem (Whisper, word by word, laid over your lyrics). Cloudflare Workers AI (free tier), fal.ai
+  (hundreds of paid models) or any OpenAI-compatible LLM. Claude asks before generating anything, and
+  a paid call shows its price and waits for your yes.
 - A clip to a song: `cartoon song` finds the parts of the song (from the tags of the lyrics, the music
   and the voice), times every lyric line (from the vocal stem, an LRC file or the bars) and makes a
   karaoke preview to check the timing before rendering. The picture is locked to the beat.

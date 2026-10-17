@@ -1,4 +1,4 @@
-# Generative services: pictures, LLMs, speech, lyrics timing
+# Generative services: pictures, video, LLMs, speech, lyrics timing
 
 `cartoon gen` (`scripts/gen.py`) talks to generative services. The cartoon itself stays code: the services
 make **material** for it (a source picture to engrave, an English narration voice, the times of the sung
@@ -7,8 +7,24 @@ words) and give a **second opinion** (a model looks at a rendered frame). Servic
 | service | gives | keys |
 |---|---|---|
 | `cloudflare` (Workers AI) | pictures (FLUX.2, FLUX.1, SDXL, Leonardo), ~40 LLMs (some see pictures), Whisper with word times, Deepgram Aura / MeloTTS speech | `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_AI_API_TOKEN` |
+| `fal` (fal.ai) | hundreds of models, all **paid** from prepaid credits: pictures (GPT Image 2, Z-Image, FLUX, Nano Banana...), **video** (Kling, Veo, Wan, Seedance, MiniMax...), speech, upscaling, 3D | `FAL_KEY` |
 | `openai` | `text` from any OpenAI-compatible chat API: OpenRouter, Groq, a local Ollama / LM Studio | `CARTOON_LLM_BASE_URL`, `CARTOON_LLM_API_KEY`, `CARTOON_LLM_MODEL` |
-| video | none yet: Cloudflare has no video models. See "Adding a service" | |
+
+## Ask before generating
+- **Every generation during the skill's work is the user's decision.** Before a picture, a voice or a video
+  is generated, say what for, which service and model, how many, and whether it is free (Cloudflare within
+  the daily neurons) or paid; wait for a yes. A yes covers what was asked ("4 variants of the violin"), not
+  the next batch.
+- **Paid calls (every fal model, Leonardo beyond the free neurons): give the price.** `cartoon gen` makes it
+  hard to forget: a fal call without `--yes` sends nothing, prints `PAID CALL, not sent: ~$0.010 (...)` and
+  exits with code 3. Show that line to the user; add `--yes` only after they agree. A repeat of a call that
+  was made is free (cached) and needs no `--yes`.
+- When the price is unknown up front (token-priced models such as GPT Image 2, compute-priced ones), say so
+  and give the model's pricing line from `cartoon gen info`.
+- **Choosing a fal model**: Claude may propose one, the user approves it. Find candidates with
+  `cartoon gen models image --service fal --q "words"` (with the price per unit), read the 1–3 best with
+  `cartoon gen info <model>` (fields, defaults, price), then offer them with prices and what each is good
+  at. The catalogue changes often: never call a model id from memory without `info`.
 
 ## What leaves the machine
 Everything else in the skill runs locally; `cartoon gen` is the exception: the prompt, `--image`/`--ref`
@@ -26,6 +42,8 @@ Generated pictures and transcripts are cached locally only.
   My Profile -> API Tokens -> Create -> the "Workers AI" template (Workers AI Read + Edit).
 - Free: 10 000 "neurons" a day per account, reset at 00:00 UTC. Beyond that the call fails with code 3036
   ("quota") unless the paid plan is on. Prices per model: `cartoon gen models image` (from the catalogue).
+- fal: `FAL_KEY` from fal.ai/dashboard/keys (`id:secret`). An "API" scope key runs models and reads prices
+  but not the account's billing: the real cost of a call is on the fal dashboard (Usage).
 
 ## Commands
 ```bash
@@ -60,6 +78,34 @@ cartoon gen transcribe audio/vocals.wav --lyrics audio/lyrics.txt     # -> audio
 - Every picture is recorded: `OUT.json` beside it and a line in `SOURCES.md` of its folder (service, model,
   seed, size, prompt, refs), like the museum pictures of an engraving clip.
 - FLUX.2 references (`--ref`, up to 4) are shrunk under 512x512 before sending (the service wants that).
+
+### fal: any model, pictures, video
+```bash
+cartoon gen models image --service fal --q "photo realistic"       # candidates with their unit prices
+cartoon gen models video --service fal                              # text-to-video ($/second)
+cartoon gen info openai/gpt-image-2                                 # fields, defaults, price (the model's llms.txt)
+cartoon gen image "..." refs/violin.png --model fal-ai/z-image/base --size 896x1152 --seed 5      # -> PAID CALL, not sent: ~$0.010
+cartoon gen image "..." refs/violin.png --model fal-ai/z-image/base --size 896x1152 --seed 5 --yes
+cartoon gen image "..." refs/violin.png --model openai/gpt-image-2 --size 1024x1024 --param quality=low --yes
+cartoon gen video "a moth circles a glowing orb, macro" clips/moth.mp4 --model fal-ai/kling-video/v3/standard/text-to-video --seconds 5 --aspect 16:9
+cartoon gen video "the violin slowly turns" clips/v.mp4 --model fal-ai/kling-video/v3/standard/image-to-video --image refs/violin.png --seconds 5
+cartoon gen fal fal-ai/clarity-upscaler refs/violin-big -p image_url=@refs/violin.png    # any model, its own fields
+cartoon gen fal openai/gpt-image-2 refs/violin --request <id>     # download an earlier paid result again, free
+```
+- `image` maps the common options for fal: `--size`/`--aspect` -> `image_size {width, height}`, `--n` ->
+  `num_images`, `--seed`, `--negative`, `--steps` -> `num_inference_steps`, `--ref` -> `image_urls` (for edit
+  models). Anything else: `--param key=value` (JSON if it parses: `--param num_images=2`). `video`: `--image`
+  -> the model's first-frame field, found in its schema (`image_url`, `start_image_url`, ...), `--seconds` ->
+  `duration`, `--aspect` -> `aspect_ratio`. `fal`: only `-p` fields;
+  `-p field=@file` sends a local file as a data URI. Field names differ per model: read `info` first; a wrong
+  one comes back as a 422 with the field named.
+- The result is kept the moment it arrives (`~/.cache/code-cartoon/gen/fal-*`), before the download: a
+  failed download is fixed by running the same command again, without a new charge. Every file is recorded
+  in `OUT.json` and `SOURCES.md` (model, input, request id, the estimate).
+- Tested 2026-10-18: Z-Image base 896x1152 in ~4 s, $0.01/MP (a grey studio backdrop although "pure black"
+  was asked); GPT Image 2, quality low, 1024² in ~8 s, a clean black backdrop, token-priced.
+- Video for a code cartoon: a generated clip as the source for `cartoon roto` (redrawn in the cartoon's
+  style), or a background plate to engrave frame by frame; not as finished frames of the cartoon.
 
 ### Text and pictures to text
 - Aliases: `gpt-oss` (default text, gpt-oss-120b), `gemma` (default with `--image`: Gemma 4 sees pictures),
@@ -103,6 +149,6 @@ words. The console says how many words of the lyrics were found ("20/20"); below
 ## Adding a service
 A class in `PROVIDERS` of `scripts/gen.py`: `name`, `tasks` (a set of image, text, vision, speech, asr,
 video), `__init__(keys)` that raises `GenError` without its keys, and the methods of its tasks (`chat`,
-`run`, `models`); its key names go into `KEY_NAMES` (secrets also into `SECRET`). A video service would add
-`video(prompt, out, seconds, aspect, ref)`: send, poll until done, download, record like a picture. Keep
+`run`, `models`); its key names go into `KEY_NAMES` (secrets also into `SECRET`). A paid service goes
+through `guard()` (the price, `--yes`) and keeps its answer before downloading, as `fal_call()` does. Keep
 the key out of the output, the cache and the record.
